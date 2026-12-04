@@ -39,13 +39,66 @@ from utils import save_yaml, check_env_vars, print_section_header
 load_dotenv()
 
 
-def pull_prompts_from_langsmith():
-    ...
+SEED_PROMPT = "leonanluppi/bug_to_user_story_v1"
+OUTPUT_FILE = "prompts/bug_to_user_story_v1.yml"
+PROMPT_KEY = "bug_to_user_story_v1"
+
+
+def pull_prompts_from_langsmith() -> bool:
+    """
+    Faz pull do prompt semente do Hub e salva em prompts/bug_to_user_story_v1.yml.
+
+    Returns:
+        True se sucesso, False caso contrário
+    """
+    try:
+        client = Client()
+        print(f"Fazendo pull do prompt: {SEED_PROMPT}")
+        prompt = client.pull_prompt(SEED_PROMPT, dangerously_pull_public_prompt=True)
+
+        system_prompt = ""
+        user_prompt = ""
+        for message in prompt.messages:
+            kind = type(message).__name__
+            if kind == "SystemMessagePromptTemplate":
+                system_prompt = message.prompt.template
+            elif kind == "HumanMessagePromptTemplate":
+                user_prompt = message.prompt.template
+
+        if not system_prompt:
+            print("O prompt puxado não possui mensagem de sistema")
+            return False
+
+        data = {
+            PROMPT_KEY: {
+                "description": "Prompt para converter relatos de bugs em User Stories",
+                "system_prompt": system_prompt,
+                "user_prompt": user_prompt,
+                "version": "v1",
+                "source": SEED_PROMPT,
+                "tags": ["bug-analysis", "user-story", "product-management"],
+            }
+        }
+
+        if not save_yaml(data, OUTPUT_FILE):
+            return False
+
+        print(f"✓ Prompt salvo em {OUTPUT_FILE}")
+        return True
+
+    except Exception as e:
+        print(f"Erro ao fazer pull do prompt: {e}")
+        return False
 
 
 def main():
     """Função principal"""
-    ...
+    print_section_header("PULL DE PROMPTS DO LANGSMITH")
+
+    if not check_env_vars(["LANGSMITH_API_KEY"]):
+        return 1
+
+    return 0 if pull_prompts_from_langsmith() else 1
 
 
 if __name__ == "__main__":
